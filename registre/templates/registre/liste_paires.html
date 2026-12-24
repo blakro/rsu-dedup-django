@@ -3,6 +3,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Paires suspectes — RSU Niger</title>
     <link rel="stylesheet" href="{% static 'registre/style.css' %}">
 </head>
@@ -52,6 +53,18 @@
             {% endfor %}
         </tbody>
     </table>
+
+    {% if paires.has_other_pages %}
+    <nav class="pagination">
+        {% if paires.has_previous %}
+            <a href="?statut={{ statut_actif }}&amp;page={{ paires.previous_page_number }}">&larr; Précédente</a>
+        {% endif %}
+        Page {{ paires.number }} sur {{ paires.paginator.num_pages }} — {{ paires.paginator.count }} paires
+        {% if paires.has_next %}
+            <a href="?statut={{ statut_actif }}&amp;page={{ paires.next_page_number }}">Suivante &rarr;</a>
+        {% endif %}
+    </nav>
+    {% endif %}
     {% else %}
         <p class="vide">Aucune paire suspecte pour ce filtre.</p>
     {% endif %}

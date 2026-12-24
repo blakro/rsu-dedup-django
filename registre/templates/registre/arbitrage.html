@@ -3,6 +3,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Arbitrage paire #{{ paire.pk }} — RSU Niger</title>
     <link rel="stylesheet" href="{% static 'registre/style.css' %}">
 </head>
@@ -40,8 +41,8 @@
             {% for champ in champs %}
             <tr class="{% if champ.divergent %}divergent{% endif %}">
                 <th>{{ champ.libelle }}</th>
-                <td>{{ champ.valeur_a|default:"—" }}</td>
-                <td>{{ champ.valeur_b|default:"—" }}</td>
+                <td>{{ champ.valeur_a }}</td>
+                <td>{{ champ.valeur_b }}</td>
             </tr>
             {% endfor %}
         </tbody>
@@ -54,7 +55,7 @@
             <ul>
                 {% for membre in membres_a %}
                 <li>{{ membre.nom_complet }} — {{ membre.lien_parente }},
-                    {{ membre.age|default:"âge inconnu" }} ans
+                    {% if membre.age is None %}âge inconnu{% else %}{{ membre.age }} an{{ membre.age|pluralize }}{% endif %}
                     {% if membre.mas %}<span class="alerte">MAS</span>{% endif %}
                 </li>
                 {% endfor %}
@@ -69,7 +70,7 @@
             <ul>
                 {% for membre in membres_b %}
                 <li>{{ membre.nom_complet }} — {{ membre.lien_parente }},
-                    {{ membre.age|default:"âge inconnu" }} ans
+                    {% if membre.age is None %}âge inconnu{% else %}{{ membre.age }} an{{ membre.age|pluralize }}{% endif %}
                     {% if membre.mas %}<span class="alerte">MAS</span>{% endif %}
                 </li>
                 {% endfor %}
