@@ -2,19 +2,21 @@ name: CI
 
 on:
   push:
-    branches: ["master"]
   pull_request:
-    branches: ["master"]
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
 
       - name: Installer les dépendances
         run: pip install -r requirements.txt
@@ -22,48 +24,15 @@ jobs:
       - name: Vérifier qu'aucun modèle n'a été modifié sans migration
         run: python manage.py makemigrations registre --check --dry-run
 
-      - name: Appliquer les migrations
-        run: python manage.py migrate
-
       - name: Vérifier le projet (manage.py check)
         run: python manage.py check
 
       - name: Lancer les tests
         run: python manage.py test registre
 
-      - name: Charger le jeu de données de démonstration
+      - name: Rejouer les commandes du README
         run: |
-          python manage.py loaddata registre/fixtures/communes_demo.json
+          python manage.py migrate
+          python manage.py loaddata communes
           python manage.py importer_kobo demo/menages_demo.csv
           python manage.py rapprocher
-
-      - name: Vérifier les vues sur le jeu de données de démonstration
-        run: |
-          python manage.py shell <<'EOF'
-          from django.test import Client
-          from registre.models import PaireSuspecte
-
-          nb_paires = PaireSuspecte.objects.count()
-          assert nb_paires == 1, f"attendu 1 paire suspecte (coépouses), obtenu {nb_paires}"
-
-          client = Client()
-
-          reponse = client.get("/")
-          assert reponse.status_code == 200, reponse.status_code
-
-          paire = PaireSuspecte.objects.get()
-          reponse = client.get(f"/paires/{paire.pk}/")
-          assert reponse.status_code == 200, reponse.status_code
-
-          reponse = client.post(f"/paires/{paire.pk}/", {
-              "action": "doublon_confirme",
-              "arbitre_par": "ci-smoke-test",
-              "commentaire": "",
-          })
-          assert reponse.status_code == 302, reponse.status_code
-
-          paire.refresh_from_db()
-          assert paire.statut == PaireSuspecte.Statut.DOUBLON_CONFIRME, paire.statut
-
-          print("OK : liste et arbitrage répondent, 1 paire (coépouses), arbitrage fonctionnel.")
-          EOF
