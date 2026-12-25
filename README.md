@@ -34,24 +34,37 @@ du côté du contrôle humain.
   — normalisation des noms, blocage, scoring pondéré sur 100 (seuil 55).
 - Deux vues : liste des paires suspectes, écran d'arbitrage d'une paire.
 - Admin Django activé sur les quatre modèles.
-- Tests sur la normalisation et le scoring (`registre/tests.py`).
+- Les 266 communes du Niger avec leurs codes officiels (fixture
+  [`communes.json`](registre/fixtures/communes.json)).
+- 30 tests : normalisation, scoring, import, écrans (`registre/tests.py`).
+
+## Quels ménages sont comparés
+
+Jamais tous entre eux : seulement ceux qui partagent un même « bloc ».
+
+1. Même commune, même squelette consonantique du nom, même sexe.
+2. Même téléphone, ou même numéro de pièce, quelle que soit la commune : c'est
+   ce qui retrouve un ménage déplacé, enrôlé à deux endroits.
+
+Les ménages sont lus triés, bloc par bloc, sans charger la table en mémoire. Sur
+des données fictives, `rapprocher` traite 100 000 ménages en une vingtaine de
+secondes et 300 000 en deux minutes.
 
 ## Installation
 
-Python 3.10+ requis (Django 5.x). Le dépôt inclut un
-[`.devcontainer`](.devcontainer/devcontainer.json) prêt pour GitHub
-Codespaces (Python 3.12, migrations générées et appliquées automatiquement
-à la création du conteneur).
+Python 3.10+ requis (Django 5.2, version suivie jusqu'en 2028). Le dépôt inclut
+un [`.devcontainer`](.devcontainer/devcontainer.json) prêt pour GitHub
+Codespaces (Python 3.12, base créée automatiquement avec le conteneur).
 
 ```bash
 pip install -r requirements.txt
 python manage.py migrate
+python manage.py loaddata communes
 ```
 
 ## Jeu de données de démonstration
 
 ```bash
-python manage.py loaddata registre/fixtures/communes_demo.json
 python manage.py importer_kobo demo/menages_demo.csv
 python manage.py rapprocher
 python manage.py runserver
@@ -60,16 +73,35 @@ python manage.py runserver
 Puis ouvrir `http://127.0.0.1:8000/` pour la liste des paires suspectes.
 
 Le jeu de données ([`demo/menages_demo.csv`](demo/menages_demo.csv)) contient
-six ménages illustrant les trois comportements attendus du rapprochement :
+huit ménages illustrant les quatre comportements attendus du rapprochement :
 
 - **Garba Fati** et **Garba Halima** (coépouses : même nom, même village,
   même téléphone, concessions à ~1,5 m) remontent au-dessus du seuil et
-  forment une paire suspecte ;
+  forment une paire suspecte (score 90) ;
+- **Boukar Zeinabou**, déplacée, est enrôlée à Bosso puis à Diffa, à 87 km : la
+  paire est retrouvée grâce au téléphone (score 66) ;
 - **Issoufou Moussa** et **Issoufou Abdou** (frères du même village, écart
   d'âge de 15 ans) restent sous le seuil : aucune paire ;
 - **Moussa Ibrahim** (Agadez) et **Moussa Ibrahim** (Diffa) sont des
   homonymes stricts mais ne sont jamais comparés, faute de bloc commun
-  (communes différentes).
+  (communes différentes, aucun téléphone).
+
+## Importer une vraie collecte
+
+`scripts/kobo_export.py`, dans le dépôt
+[`kobo-rsu-niger`](https://github.com/blakro/kobo-rsu-niger), extrait les
+soumissions de KoBoToolbox et écrit un fichier `rsu_dedup_AAAAMMJJ_HHMM.csv` au
+format attendu ici :
+
+```bash
+python manage.py importer_kobo chemin/vers/rsu_dedup_20260804_1200.csv
+python manage.py rapprocher
+```
+
+Les deux commandes se relancent sans risque : l'import met à jour les ménages
+déjà connus, et `rapprocher` ne touche jamais à une paire déjà arbitrée. Une
+ligne inexploitable (commune inconnue, coordonnée illisible) est signalée et
+ignorée, les autres sont importées.
 
 ## Tests
 
@@ -79,14 +111,17 @@ python manage.py test registre
 
 Priorité à la normalisation et au scoring, cœur métier du projet et sujet le
 plus probable en entretien : gémination des consonnes, racines onomastiques
-zarma/haoussa, particules Ag/Ould/El, seuil de 55, blocage par commune.
+zarma/haoussa, particules Ag/Ould/El, seuil de 55, blocage par commune. Le reste
+couvre l'import (fuseaux horaires, lignes fausses, ménages de 40 personnes) et
+les deux écrans, avec une vérification que l'arbitrage ne modifie jamais un
+ménage.
 
 ## Intégration continue
 
 Un workflow GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
-génère les migrations, les applique, exécute `manage.py check`, la suite de
-tests, puis importe le jeu de données de démonstration et vérifie que les
-deux vues répondent — à chaque push sur `master`.
+vérifie qu'aucun modèle n'a changé sans sa migration, applique les migrations,
+exécute `manage.py check` et la suite de tests, puis rejoue les commandes du jeu
+de démonstration — à chaque modification.
 
 ## Hors périmètre
 
@@ -110,14 +145,24 @@ RSU, pas des besoins de ce démonstrateur :
 - **Docker** faciliterait le déploiement multi-environnements une fois
   PostgreSQL introduit.
 
+`settings.py` contient des réglages de démonstration : clé secrète publique,
+`DEBUG = True`, toutes les adresses acceptées, aucune connexion demandée. Les
+écrans affichent des noms, des téléphones et des positions : ne pas mettre ce
+projet en ligne avec de vraies données sans changer ces quatre points.
+
 ## Limites connues du rapprochement
 
-- La table de variantes onomastiques (`RACINES`) couvre les formes les plus
+- La table de variantes onomastiques (`VARIANTES`) couvre les formes les plus
   fréquentes en zarma et haoussa. Elle est incomplète pour le tamasheq, le
-  kanouri et le peul, et doit être enrichie campagne après campagne.
-- Le blocage par commune fait manquer les doublons inter-communaux, cas
-  fréquent chez les personnes déplacées. Une passe complémentaire bloquée
-  sur le seul couple téléphone/numéro de pièce serait nécessaire.
+  kanouri et le peul, et doit être enrichie campagne après campagne. Les noms
+  normalisés étant calculés à l'import, relancer l'import après l'avoir
+  modifiée.
+- Deux doublons enrôlés dans des communes différentes, sans téléphone ni pièce
+  en commun, restent invisibles.
+- Un nom et un prénom inversés à la saisie changent de bloc : la paire peut
+  échapper au rapprochement.
+- Une paire garde son dernier arbitrage (qui, quand, commentaire), pas
+  l'historique des précédents.
 - Le seuil de 55 est repris tel quel de `kobo-rsu-niger` ; à recalibrer sur
   les premières centaines de fiches réelles.
 

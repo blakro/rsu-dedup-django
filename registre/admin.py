@@ -19,7 +19,7 @@ class MembreInline(admin.TabularInline):
 class MenageAdmin(admin.ModelAdmin):
     list_display = ["submission_id", "nom_chef", "prenom_chef", "commune", "village", "date_import"]
     search_fields = ["submission_id", "nom_chef", "prenom_chef", "cle_menage"]
-    list_filter = ["commune", "sexe"]
+    list_filter = ["commune__region", "sexe"]
     inlines = [MembreInline]
 
 

@@ -18,7 +18,7 @@ SEXE_CHOICES = [
 
 
 class Commune(models.Model):
-    """Découpage administratif nigérien, chargé depuis data/communes.csv."""
+    """Découpage administratif nigérien, chargé par le fixture communes.json."""
 
     code = models.CharField(max_length=20, primary_key=True)
     nom = models.CharField(max_length=100)
@@ -76,7 +76,6 @@ class Menage(models.Model):
 
     # Champs dérivés stockés, calculés à l'import (pas à la volée) par le
     # service de rapprochement — registre/services/rapprochement.py.
-    # Laissés vides tant que ce service n'existe pas (soirée 2 du CLAUDE.md) ;
     # cle_blocage est indexée car elle sert de clé de partitionnement au
     # rapprochement (commune + squelette consonantique + sexe).
     nom_normalise = models.CharField(max_length=150, blank=True, db_index=True)
@@ -123,7 +122,7 @@ class PaireSuspecte(models.Model):
 
     Le service de rapprochement se contente d'enregistrer cette paire avec
     un score et des motifs ; il ne modifie jamais un Menage. Le statut n'est
-    changé que par un arbitrage humain (écran d'arbitrage, soirée 3).
+    changé que par un arbitrage humain (écran d'arbitrage).
     """
 
     class Statut(models.TextChoices):
@@ -150,7 +149,7 @@ class PaireSuspecte(models.Model):
             # Impose l'ordre canonique menage_a < menage_b, condition dont
             # dépend l'unicité ci-dessus pour être réellement effective.
             models.CheckConstraint(
-                check=models.Q(menage_a__lt=models.F("menage_b")),
+                condition=models.Q(menage_a__lt=models.F("menage_b")),
                 name="paire_ordre_menages",
             ),
         ]

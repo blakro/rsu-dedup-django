@@ -29,10 +29,12 @@ score négociable avec le répondant, et donc manipulable.
 
 ### Ciblage catégoriel maintenu à part
 
-Trois situations déclenchent une prise en charge indépendamment du score, et
-sont donc isolées dans des variables dédiées plutôt que noyées dans le total :
+Trois situations déclenchent une prise en charge indépendamment du score. Elles
+pèsent dans le total, mais sont aussi isolées dans des variables dédiées, pour ne
+pas dépendre de lui :
 
-- `nb_mas > 0` — malnutrition aiguë sévère, référencement CRENAS immédiat ;
+- `nb_mas > 0` — malnutrition aiguë sévère (périmètre brachial sous 115 mm de 6 à
+  59 mois, ou œdèmes bilatéraux), référencement CRENAS immédiat ;
 - `nb_non_scolarises > 0` — enfant de 6 à 17 ans hors école ;
 - `statut_residence` en PDI, réfugié ou retourné.
 
@@ -77,8 +79,11 @@ le paramètre `cm_nb_epouses` est collecté.
   fréquentes en zarma et haoussa. Elle est incomplète pour le tamasheq, le
   kanouri et le peul, et doit être enrichie campagne après campagne.
 - Le blocage par commune fait manquer les doublons inter-communaux, cas
-  fréquent chez les déplacés. Prévoir une passe complémentaire bloquée sur le
-  seul couple téléphone / numéro de pièce.
+  fréquent chez les déplacés. Une seconde passe rapproche les fiches qui
+  partagent un téléphone ou un numéro de pièce, quelle que soit la commune ;
+  sans l'un ni l'autre, ces doublons restent invisibles.
+- Un nom et un prénom inversés à la saisie changent la clé de blocage et font
+  chuter la similarité : la paire échappe au score.
 - La corruption d'encodage UTF-8 en amont (accents transformés en séquences
   parasites) casse la normalisation avant qu'elle ne commence. Le contrôle
   d'encodage doit se faire à l'import, pas au rapprochement.

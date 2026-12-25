@@ -9,6 +9,7 @@ code_enqueteur le fait déjà à l'import.
 """
 
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -35,6 +36,8 @@ CHAMPS_COMPARES = [
     ("date_soumission", "Date de soumission"),
 ]
 
+PAIRES_PAR_PAGE = 50
+
 # Les trois boutons de l'écran d'arbitrage. "à revoir" ramène la paire en
 # attente : ce n'est pas un statut à part, mais un aveu explicite et tracé
 # qu'aucune décision n'a pu être prise.
@@ -51,12 +54,18 @@ def liste_paires(request):
     if statut:
         paires = paires.filter(statut=statut)
 
+    pages = Paginator(paires.order_by("-score", "pk"), PAIRES_PAR_PAGE)
     contexte = {
-        "paires": paires.order_by("-score"),
+        "paires": pages.get_page(request.GET.get("page")),
         "statut_actif": statut,
         "statuts": PaireSuspecte.Statut.choices,
     }
     return render(request, "registre/liste_paires.html", contexte)
+
+
+def _affichage(valeur):
+    """Tiret pour une réponse absente ; zéro reste affiché."""
+    return "—" if valeur in (None, "") else valeur
 
 
 def arbitrage(request, pk):
@@ -70,8 +79,8 @@ def arbitrage(request, pk):
     champs = [
         {
             "libelle": libelle,
-            "valeur_a": getattr(paire.menage_a, champ),
-            "valeur_b": getattr(paire.menage_b, champ),
+            "valeur_a": _affichage(getattr(paire.menage_a, champ)),
+            "valeur_b": _affichage(getattr(paire.menage_b, champ)),
             "divergent": getattr(paire.menage_a, champ) != getattr(paire.menage_b, champ),
         }
         for champ, libelle in CHAMPS_COMPARES
